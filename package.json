@@ -1,6 +1,7 @@
 {
-  "name": "seglog",
+  "name": "cellgraph",
   "private": true,
+  "description": "Headless, zero-dependency reactive spreadsheet calculation engine in TypeScript",
   "scripts": {
     "build": "tsc",
     "test": "vitest run",
