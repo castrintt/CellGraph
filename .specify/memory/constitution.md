@@ -2,6 +2,13 @@
 
 - **100% headless** — engine roda sem DOM, navegador ou qualquer ambiente gráfico; zero dependências de runtime (sem libs externas de parsing ou grafos).
 - **TypeScript strict mode** (`strict: true`). Tipos discriminados para nós da AST e erros de célula (#CYCLE!, #DIV/0!, #NAME?, #VALUE!).
-- **Proibição de recálculo completo da planilha** — toda mutação recalcula estritamente o subgrafo afetado, em ordem topológica.
-- **Testes obrigatórios de propriedade** (property-based testing com fast-check) garantindo invariantes do DAG (aciclicidade, fechamento de precedentes) e consistência de undo/redo.
+- **Zero Dependências no Core** — o núcleo não importa nenhuma biblioteca de runtime; toda lógica (lexer, parser, bytecode compiler, DAG, índices) é auto-contida em TypeScript puro.
+- **Proibição de recálculo completo da planilha** — toda mutação recalcula estritamente o subgrafo afetado, em ordem topológica; nunca varre todas as células.
+- **Bytecode Compiler & Stack-Based VM** — fórmulas passam por lexer + recursive descent parser e compilam para uma VM de bytecode baseada em pilha; proibido avaliador tree-walking lento sobre AST no caminho quente.
+- **Range Index (sem explosão de arestas)** — ranges (ex: A1:A100000) são nós de primeira classe em um índice de intervalos particionado por coluna, evitando criar 100M de arestas quando 1.000+ fórmulas referenciam ranges de 100k linhas. Agregações (SUM, COUNT, MIN, MAX) atualizam incrementalmente em O(log N).
+- **Incremental Lookup Planner** — para VLOOKUP, MATCH e SUMIFS, o planner inspeciona o predicado (busca exata, >, >=, <, <=, multi-critério) e escolhe automaticamente entre Hash Index (preservando first-match order e buckets para SUMIFS de igualdade) e Sorted Index (para predicados de faixa e buscas binárias). Atualização incremental sem reescanear 100k linhas.
+- **Identidade Estável de Linha (RowId)** — tanto os buckets do Hash Index quanto as entradas do Sorted Index são indexados por um RowId estável (ID interno monotônico), pareado com uma Order-Statistic Tree (árvore balanceada de rank) mapeando RowId <-> índice visual da linha em O(log N), para que insertRow/deleteRow não quebrem índices.
+- **Escala e Latência** — suportar 1.000.000 de células populadas e ranges de 100.000 linhas, com edições e lookups propagando em < 5ms (p99), memória limitada e zero recálculo completo da planilha.
+- **Oráculo Diferencial (fast-check)** — testes de propriedade com fast-check garantindo equivalência exata de valores e erros (#CYCLE!, #DIV/0!, #REF!, #VALUE!, #NAME?) entre o kernel indexado e um oráculo ingênuo O(N) (recálculo completo + linear scan) após cada mutação: sequências aleatórias de edições, chaves duplicadas, type mismatches, ciclos, shifts estruturais e undo/redo.
+- **Testes obrigatórios de propriedade** (property-based testing com fast-check) garantindo invariantes do DAG (aciclicidade, fechamento de precedentes), consistência de undo/redo, consistência de índices e resultados do oracle differential a cada mutação.
 - Todas as especificações vivem em `specs/` e `.specify/memory/`; implementação só inicia após aprovação do spec/plano e criação das tasks.
